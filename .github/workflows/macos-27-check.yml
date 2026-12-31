@@ -1,0 +1,39 @@
+name: macos-27-check
+# Compares the keyboard tests of the desk's main window on macOS 26 and macOS 27.
+on:
+  push:
+    branches: [macos-27-check]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  keys:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26, xcode: Xcode_26.6}
+          - {os: xcode-27, xcode: Xcode_27.3}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Versions
+        run: sw_vers && xcodebuild -version && swift --version
+      - name: Tab in a small SwiftUI program
+        run: |
+          swiftc -o "$RUNNER_TEMP/tab" .github/macos-27-check/main.swift
+          "$RUNNER_TEMP/tab" row
+          "$RUNNER_TEMP/tab" list
+          "$RUNNER_TEMP/tab" row front
+          "$RUNNER_TEMP/tab" list front
+      - name: The tests of the main window
+        run: |
+          cd app/AgentSignCore
+          swift test --build-system native --filter DeskWindowTests 2>&1 | grep -E "error:|Test Case.*(passed|failed)|Executed"
